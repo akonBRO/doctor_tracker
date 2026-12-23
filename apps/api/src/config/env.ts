@@ -114,14 +114,23 @@ export function loadConfig(
   return result.data;
 }
 
-export function loadVercelConfig(input: NodeJS.ProcessEnv = process.env) {
+export function loadVercelPublicOrigin(input: NodeJS.ProcessEnv = process.env) {
   const hostname =
     input.VERCEL_ENV === 'production' ? input.VERCEL_PROJECT_PRODUCTION_URL : input.VERCEL_URL;
+  const result = origin.safeParse(
+    input.APP_ORIGIN ?? (hostname ? `https://${hostname}` : undefined),
+  );
+  if (!result.success || !result.data.startsWith('https://'))
+    throw new ConfigurationError(['APP_ORIGIN'], 'Vercel requires an HTTPS public origin.');
+  return result.data;
+}
+
+export function loadVercelConfig(input: NodeJS.ProcessEnv = process.env) {
   return loadConfig(
     {
       ...input,
       ...loadVercelDatabaseConfig(input),
-      WEB_ORIGIN: input.APP_ORIGIN ?? (hostname ? `https://${hostname}` : undefined),
+      WEB_ORIGIN: loadVercelPublicOrigin(input),
       COOKIE_SECURE: 'true',
       TRUST_PROXY_HOPS: '1',
     },

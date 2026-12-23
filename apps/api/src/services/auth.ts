@@ -2,7 +2,13 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import { SignJWT, jwtVerify } from 'jose';
 import { generateSecret, verify, generateURI } from 'otplib';
-import { loginSchema, signupSchema, type AdminIdentity } from '@doctor-tracker/shared';
+import {
+  adminRoles,
+  isAdminRole,
+  loginSchema,
+  signupSchema,
+  type AdminIdentity,
+} from '@doctor-tracker/shared';
 import type { Request, Response } from 'express';
 import type { Config } from '../config/env.js';
 import { Admin, Challenge, Invitation, Session, type AdminRecord } from '../models/auth.js';
@@ -18,11 +24,11 @@ import {
 import { AppError, invalidChallenge, unauthorized } from '../utils/errors.js';
 
 const active = () => ({ expiresAt: { $gt: new Date() } });
-const identity = (admin: AdminRecord): AdminIdentity => ({
+export const adminIdentity = (admin: AdminRecord): AdminIdentity => ({
   id: admin._id.toString(),
   name: admin.name,
   email: admin.email,
-  role: 'admin',
+  role: admin.role,
 });
 const authFailure = () =>
   new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
@@ -75,38 +81,54 @@ export class AuthService {
     const input = signupSchema.parse(req.body);
     const passwordHash = await hashPassword(input.password);
     const token = randomToken();
-    await mongoose.connection.transaction(async (dbSession) => {
-      const invitation = await Invitation.findOneAndUpdate(
-        {
-          tokenHash: hashToken(input.invitation),
-          email: input.email,
-          consumedAt: null,
-          ...active(),
-        },
-        { $set: { consumedAt: new Date() } },
-        { session: dbSession, returnDocument: 'after' },
-      );
-      if (!invitation)
-        throw new AppError(
-          400,
-          'INVALID_INVITATION',
-          'This invitation is invalid, expired, or already used. Ask your administrator for a new invitation.',
-        );
-      const [admin] = await Admin.create([{ name: input.name, email: input.email, passwordHash }], {
-        session: dbSession,
-      });
-      await Challenge.create(
-        [
+    const register = () =>
+      mongoose.connection.transaction(async (dbSession) => {
+        const invitation = await Invitation.findOneAndUpdate(
           {
-            tokenHash: hashToken(token),
-            adminId: admin!._id,
-            kind: 'enroll',
-            expiresAt: new Date(Date.now() + 5 * 60_000),
+            tokenHash: hashToken(input.invitation),
+            email: input.email,
+            consumedAt: null,
+            revokedAt: null,
+            ...active(),
           },
-        ],
-        { session: dbSession },
-      );
-    });
+          { $set: { consumedAt: new Date() } },
+          { session: dbSession, returnDocument: 'after' },
+        );
+        if (!invitation)
+          throw new AppError(
+            400,
+            'INVALID_INVITATION',
+            'This invitation is no longer valid. Ask your administrator for a new invitation.',
+          );
+        const role = (await Admin.exists({}).session(dbSession)) ? 'admin' : 'super_admin';
+        const [admin] = await Admin.create(
+          [{ name: input.name, email: input.email, passwordHash, role }],
+          { session: dbSession },
+        );
+        await Challenge.create(
+          [
+            {
+              tokenHash: hashToken(token),
+              adminId: admin!._id,
+              kind: 'enroll',
+              expiresAt: new Date(Date.now() + 5 * 60_000),
+            },
+          ],
+          { session: dbSession },
+        );
+      });
+    try {
+      await register();
+    } catch (error) {
+      // Another invitation can win the unique super-admin slot while this transaction is running.
+      if (
+        !(error instanceof mongoose.mongo.MongoServerError) ||
+        error.code !== 11000 ||
+        error.keyPattern?.role !== 1
+      )
+        throw error;
+      await register();
+    }
     this.setChallenge(res, token);
     return { step: 'enroll' as const };
   }
@@ -114,7 +136,7 @@ export class AuthService {
     const input = loginSchema.parse(req.body);
     const admin = await Admin.findOne({ email: input.email }).select('+passwordHash');
     const valid = await verifyPassword(admin?.passwordHash ?? this.dummyHash, input.password);
-    if (!admin || !valid || admin.disabled || admin.role !== 'admin') throw authFailure();
+    if (!admin || !valid || admin.disabled || !isAdminRole(admin.role)) throw authFailure();
     const token = randomToken();
     const step = admin.mfaEnabled ? 'verify' : 'enroll';
     await Challenge.create({
@@ -141,7 +163,7 @@ export class AuthService {
     const admin = await Admin.findOne({
       _id: challenge.adminId,
       disabled: false,
-      role: 'admin',
+      role: { $in: [...adminRoles] },
     }).select('+mfaSecret +recoveryHashes');
     if (!admin) throw invalidChallenge();
     return { challenge, admin };
@@ -204,7 +226,7 @@ export class AuthService {
       const filter = {
         _id: admin._id,
         disabled: false,
-        role: 'admin' as const,
+        role: { $in: [...adminRoles] },
         mfaEnabled: !enrollment,
         ...(recovery ? { recoveryHashes: hashToken(code) } : { lastTotpStep: { $lt: step! } }),
       };
@@ -234,7 +256,7 @@ export class AuthService {
       sessionId = session!._id.toString();
     });
     await this.setSession(res, admin, sessionId, refreshToken);
-    return { admin: identity(admin), ...(recoveryCodes ? { recoveryCodes } : {}) };
+    return { admin: adminIdentity(admin), ...(recoveryCodes ? { recoveryCodes } : {}) };
   }
   async authenticate(req: Request) {
     try {
@@ -264,12 +286,12 @@ export class AuthService {
       if (!session) throw unauthorized();
       const admin = await Admin.findOne({
         _id: payload.sub,
-        role: 'admin',
+        role: { $in: [...adminRoles] },
         disabled: false,
         mfaEnabled: true,
       });
       if (!admin) throw unauthorized();
-      return identity(admin);
+      return adminIdentity(admin);
     } catch (error) {
       if (
         error instanceof mongoose.Error ||
@@ -290,7 +312,7 @@ export class AuthService {
     }
     const admin = await Admin.findOne({
       _id: old.adminId,
-      role: 'admin',
+      role: { $in: [...adminRoles] },
       disabled: false,
       mfaEnabled: true,
     });
@@ -324,7 +346,7 @@ export class AuthService {
       throw error;
     }
     await this.setSession(res, admin, sessionId, next);
-    return { admin: identity(admin) };
+    return { admin: adminIdentity(admin) };
   }
   async logout(req: Request, res: Response) {
     const names = cookieNames(this.config);

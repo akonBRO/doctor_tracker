@@ -1,5 +1,13 @@
 # Implementation status
 
+## Administrator management
+
+The first accepted invitation creates the sole super administrator. A partial unique MongoDB index enforces that role across concurrent signups. Enrollment still requires MFA before workspace or administrator-management access. Applying production indexes also assigns the earliest registered administrator on databases with legacy accounts and no super administrator.
+
+The themed **Administrators** panel lets the super administrator create and revoke invitations and disable or enable regular accounts. Disabling an account revokes its sessions and clears pending MFA challenges. Regular administrators retain access to the doctor, patient and analytics workspace. Invitation links stay private and can be shared through the clipboard or the user's mail client.
+
+Local verification passed all 264 unit and integration tests. The production-mode desktop and 320px browser runs passed all four browser tests, including invitation creation, the prefilled email draft, revocation, and accessibility checks on the panel. Typecheck, lint, formatting, and the standalone production build also passed. The live Atlas index was prepared before deployment. The first live account is established when its recipient accepts the invitation and completes MFA.
+
 ## Vercel deployment
 
 The Vercel project `doctor-tracker` uses the repository root and deploys the standalone Next.js frontend and Express API as separate Vercel Services. Both serve one HTTPS origin. The web server reaches the Express identity endpoint through a deployment-scoped service binding. Node.js 22 is selected in project settings.
@@ -8,7 +16,7 @@ The project uses a new MongoDB Atlas Free database in Singapore. Production cred
 
 The Atlas database preparation command completed with `--apply-indexes --vercel`. This mode also creates the TTL index for MongoDB-backed API rate limits. It leaves existing indexes and data intact. Scale-out shares the existing rate budgets between Express instances. The native deployment keeps its single-process configuration and in-memory stores.
 
-The owner granted the Vercel GitHub App access to `akonBRO/doctor_tracker`. Vercel built `cff7008` from the `main` branch and assigned the [production URL](https://doctor-tracker-nine-beige.vercel.app). Vercel reported both services in Singapore. The live login page, Express liveness and Atlas readiness returned HTTP 200. Live checks confirmed host-only secure CSRF cookies, rejection of requests without CSRF, and validation of a form submitted with a valid CSRF token. Headless Edge verified login redirects for absent and invalid sessions. The invalid session check exercised the Next.js service binding to Express. Administrator registration and MFA enrollment on the live site have yet to be exercised. The new database has no administrator invitation or imported application data.
+The owner granted the Vercel GitHub App access to `akonBRO/doctor_tracker`. Vercel built `cff7008` from the `main` branch and assigned the [production URL](https://doctor-tracker-nine-beige.vercel.app). Vercel reported both services in Singapore. The live login page, Express liveness and Atlas readiness returned HTTP 200. Live checks confirmed host-only secure CSRF cookies, rejection of requests without CSRF, and validation of a form submitted with a valid CSRF token. Headless Edge verified login redirects for absent and invalid sessions. The invalid session check exercised the Next.js service binding to Express. The initial launch used an empty database.
 
 All 261 local unit and integration tests passed, including concurrent shared rate limits. Typecheck, lint, formatting, the Vercel-mode Next.js build, and the standalone production build passed. The web proxy applies the HTTPS CSP upgrade directive on Vercel as it does for explicitly configured HTTPS on standalone deployments.
 

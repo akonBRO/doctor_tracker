@@ -12,6 +12,7 @@ import { AuthService } from './services/auth.js';
 import { doctorRoutes } from './routes/doctors.js';
 import { patientRoutes } from './routes/patients.js';
 import { dashboardRoutes } from './routes/dashboard.js';
+import { adminRoutes } from './routes/admin.js';
 import { AppError } from './utils/errors.js';
 import { hashPassword, hashToken, randomToken } from './utils/security.js';
 import {
@@ -200,6 +201,7 @@ export async function createApp(
     res.json({ data: { admin: await auth.authenticate(req) } });
   });
   app.use('/api/v1/auth', router);
+  app.use('/api/v1/admin', adminRoutes(auth, rateLimit, config.WEB_ORIGIN));
   app.use('/api/v1/dashboard', dashboardRoutes(auth, rateLimit));
   app.use('/api/v1', patientRoutes(auth, rateLimit));
   app.use('/api/v1/doctors', doctorRoutes(auth, rateLimit));

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { loadConfig, loadVercelDatabaseConfig } from '../config/env.js';
 import { connectDatabase } from '../config/database.js';
+import { initializeLegacySuperAdmin } from '../services/admin.js';
 
 // Privileged, explicit release operation. Not called by application startup or CI against Atlas.
 async function main() {
@@ -12,6 +13,10 @@ async function main() {
     prepareIndexes: true,
     sharedRateLimits: vercel,
   });
+  if (await initializeLegacySuperAdmin())
+    process.stdout.write(
+      'Assigned the super administrator role to the earliest registered account.\n',
+    );
   process.stdout.write('Required indexes prepared; no indexes or records were deleted.\n');
 }
 main()

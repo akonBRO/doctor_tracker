@@ -80,6 +80,7 @@ async function send<T>(
       (path === '/auth/me' ||
         path.startsWith('/doctors') ||
         path.startsWith('/patients') ||
+        path === '/admin' ||
         path.startsWith('/dashboard/'))
     ) {
       const rotate = async () => {

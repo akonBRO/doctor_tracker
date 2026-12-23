@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import {
+  isAdminRole,
   doctorKey,
   doctorWords,
   PATIENT_RECORD_FIELDS,
@@ -20,7 +21,7 @@ const directoryProjection =
   'name condition dateOfBirth approximateAge gender mobile doctorId createdAt updatedAt';
 const prefix = (value: string) => new RegExp(`^${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 function authorize(admin: AdminIdentity) {
-  if (!admin || admin.role !== 'admin')
+  if (!isAdminRole(admin?.role))
     throw new AppError(403, 'FORBIDDEN', 'Administrator access is required.');
 }
 async function parent(id: string) {

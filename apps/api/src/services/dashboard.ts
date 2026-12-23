@@ -1,5 +1,6 @@
 import type { PipelineStage } from 'mongoose';
 import {
+  isAdminRole,
   dashboardDateRange,
   type AdminIdentity,
   type DashboardPeriod,
@@ -14,7 +15,7 @@ import { AppError } from '../utils/errors.js';
 
 const queryBudget = 3000;
 function authorize(admin: AdminIdentity) {
-  if (!admin || admin.role !== 'admin')
+  if (!isAdminRole(admin?.role))
     throw new AppError(403, 'FORBIDDEN', 'Administrator access is required.');
 }
 async function analytics<T>(operation: () => Promise<T>): Promise<T> {

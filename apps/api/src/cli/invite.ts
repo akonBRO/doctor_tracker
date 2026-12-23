@@ -1,24 +1,20 @@
 import mongoose from 'mongoose';
 import { emailSchema } from '@doctor-tracker/shared';
-import { loadConfig } from '../config/env.js';
+import { loadConfig, loadVercelDatabaseConfig, loadVercelPublicOrigin } from '../config/env.js';
 import { connectDatabase } from '../config/database.js';
-import { Invitation } from '../models/auth.js';
-import { hashToken, randomToken } from '../utils/security.js';
+import { issueAdminInvitation } from '../services/admin.js';
 
 async function main() {
-  const email = emailSchema.parse(process.argv[2]);
-  const config = loadConfig();
-  await connectDatabase(config);
-  const token = randomToken();
-  await Invitation.create({
-    email,
-    tokenHash: hashToken(token),
-    expiresAt: new Date(Date.now() + 24 * 3600_000),
-  });
+  const vercel = process.argv[2] === '--vercel';
+  const email = emailSchema.parse(process.argv[vercel ? 3 : 2]);
+  const config = vercel ? loadVercelDatabaseConfig() : loadConfig();
+  const origin = 'WEB_ORIGIN' in config ? config.WEB_ORIGIN : loadVercelPublicOrigin();
+  await connectDatabase(config, { sharedRateLimits: vercel });
+  const { url } = await issueAdminInvitation(email, origin);
   // This privileged CLI intentionally emits a one-time secret to its operator, never to application logs.
   // Fragment avoids sending invitations in request URLs, referrers, or web access logs.
   process.stdout.write(
-    `Invitation for ${email} (expires in 24 hours):\n${config.WEB_ORIGIN}/signup#invite=${token}\nShare privately. Never commit this link.\n`,
+    `Invitation for ${email} (expires in 24 hours):\n${url}\nShare privately. Never commit this link.\n`,
   );
 }
 main()

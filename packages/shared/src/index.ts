@@ -32,7 +32,24 @@ export const totpSchema = z.strictObject({
 export const recoverySchema = z.strictObject({
   code: z.string().regex(/^[a-f0-9]{16}$/, 'Enter a valid recovery code.'),
 });
-export type AdminIdentity = { id: string; name: string; email: string; role: 'admin' };
+export const adminRoles = ['admin', 'super_admin'] as const;
+export type AdminRole = (typeof adminRoles)[number];
+export function isAdminRole(role: unknown): role is AdminRole {
+  return role === 'admin' || role === 'super_admin';
+}
+export type AdminIdentity = { id: string; name: string; email: string; role: AdminRole };
+export const inviteAdminSchema = z.strictObject({ email: emailSchema });
+export const adminStatusSchema = z.strictObject({ disabled: z.boolean() });
+export const adminRecordIdSchema = z.string().regex(/^[a-fA-F0-9]{24}$/);
+export type ManagedAdmin = AdminIdentity & { disabled: boolean; mfaEnabled: boolean };
+export type AdminInvitation = {
+  id: string;
+  email: string;
+  expiresAt: string;
+  status: 'pending' | 'accepted' | 'revoked';
+};
+export type AdminManagement = { admins: ManagedAdmin[]; invitations: AdminInvitation[] };
+export type IssuedAdminInvitation = { invitation: AdminInvitation; url: string };
 export type AuthStep = { step: 'enroll' | 'verify' };
 export type AuthResponse = { admin: AdminIdentity; recoveryCodes?: string[] };
 export type ApiEnvelope<T> = { data: T };

@@ -2,7 +2,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, LogOut, Menu, Stethoscope, UsersRound, X } from 'lucide-react';
+import {
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  Stethoscope,
+  UsersRound,
+  X,
+} from 'lucide-react';
 import type { AdminIdentity, AuthResponse } from '@doctor-tracker/shared';
 import { api, ApiError } from '../lib/api';
 import { Brand } from './brand';
@@ -11,6 +19,7 @@ const links = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/doctors', label: 'Doctors', icon: Stethoscope },
   { href: '/patients', label: 'Patients', icon: UsersRound },
+  { href: '/admin', label: 'Administrators', icon: ShieldCheck, superAdminOnly: true },
 ];
 export function AdminShell({
   initialAdmin,
@@ -165,24 +174,26 @@ export function AdminShell({
           <Brand />
         </div>
         <nav id="admin-navigation" aria-label="Workspace navigation">
-          {links.map((item) => (
-            <Link
-              key={item.href}
-              className={currentLink?.href === item.href ? 'active' : ''}
-              href={item.href}
-              onClick={() => setMenu(false)}
-              aria-current={currentLink?.href === item.href ? 'page' : undefined}
-            >
-              <item.icon size={19} />
-              {item.label}
-            </Link>
-          ))}
+          {links
+            .filter((item) => !item.superAdminOnly || admin.role === 'super_admin')
+            .map((item) => (
+              <Link
+                key={item.href}
+                className={currentLink?.href === item.href ? 'active' : ''}
+                href={item.href}
+                onClick={() => setMenu(false)}
+                aria-current={currentLink?.href === item.href ? 'page' : undefined}
+              >
+                <item.icon size={19} />
+                {item.label}
+              </Link>
+            ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="admin-identity">
             <div>
               <strong>{admin.name}</strong>
-              <span>Administrator</span>
+              <span>{admin.role === 'super_admin' ? 'Super administrator' : 'Administrator'}</span>
             </div>
           </div>
           <button className="logout-button" onClick={logout} disabled={busy}>

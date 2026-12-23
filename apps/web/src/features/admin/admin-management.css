@@ -1,0 +1,81 @@
+.admin-management {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.admin-management > header p {
+  margin-top: 8px;
+}
+.admin-management-card,
+.admin-management-dialog[open] {
+  display: grid;
+  justify-items: stretch;
+  gap: 14px;
+  padding: clamp(14px, 3vw, 24px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.admin-management-dialog {
+  color: var(--ink);
+  width: min(480px, calc(100% - 32px));
+  overflow-wrap: anywhere;
+}
+.admin-management-dialog::backdrop {
+  background: rgb(33 53 71 / 50%);
+}
+.admin-management-notice {
+  background: var(--soft-blue);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+}
+.admin-invite-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.admin-issued-invitation {
+  display: grid;
+  gap: 10px;
+  background: var(--soft-blue);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.admin-issued-invitation strong,
+.admin-management-list li {
+  overflow-wrap: anywhere;
+}
+.admin-management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-management-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.admin-management-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 0.8fr) minmax(145px, auto);
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.admin-management-list li:last-child {
+  padding-bottom: 0;
+}
+.admin-management-list button {
+  justify-self: end;
+}
+@media (max-width: 650px) {
+  .admin-invite-form,
+  .admin-management-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-management-list button {
+    justify-self: start;
+  }
+}

@@ -1,4 +1,10 @@
-import type { AdminIdentity, Doctor, DoctorInput, DoctorQuery } from '@doctor-tracker/shared';
+import {
+  isAdminRole,
+  type AdminIdentity,
+  type Doctor,
+  type DoctorInput,
+  type DoctorQuery,
+} from '@doctor-tracker/shared';
 import { doctorKey, doctorWords } from '@doctor-tracker/shared';
 import { DoctorModel } from '../models/doctor.js';
 import { AppError } from '../utils/errors.js';
@@ -15,7 +21,7 @@ const projection = {
 const literalPrefix = (value: string) =>
   new RegExp(`^${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const authorize = (admin: AdminIdentity) => {
-  if (!admin || admin.role !== 'admin')
+  if (!isAdminRole(admin?.role))
     throw new AppError(403, 'FORBIDDEN', 'Administrator access is required.');
 };
 type StoredDoctor = {

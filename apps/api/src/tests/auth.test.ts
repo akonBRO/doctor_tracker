@@ -10,6 +10,7 @@ import { createApp } from '../app.js';
 import { connectDatabase } from '../config/database.js';
 import { loadConfig, type Config } from '../config/env.js';
 import { Admin, Challenge, Invitation, Session } from '../models/auth.js';
+import { initializeLegacySuperAdmin } from '../services/admin.js';
 import { RateLimit } from '../models/rate-limit.js';
 import { createRateLimiter } from '../middleware/rate-limit.js';
 import {
@@ -52,6 +53,7 @@ beforeEach(async () => {
   await Promise.all([
     Admin.deleteMany({}),
     Challenge.deleteMany({}),
+    Invitation.deleteMany({}),
     Invitation.deleteMany({}),
     Session.deleteMany({}),
   ]);
@@ -111,14 +113,17 @@ async function signup(c: Client, email = nextEmail()) {
   expect(response.status).toBe(201);
   return { token, email };
 }
-async function enroll(c: Client) {
-  await signup(c);
+async function finishEnrollment(c: Client) {
   const setup = await post(c, 'mfa/setup');
   expect(setup.status).toBe(200);
   const code = await generate({ secret: setup.body.data.secret });
   const response = await post(c, 'mfa/verify', { code });
   expect(response.status).toBe(200);
   return { response, secret: setup.body.data.secret as string };
+}
+async function enroll(c: Client) {
+  await signup(c);
+  return finishEnrollment(c);
 }
 const responseCookies = (response: request.Response) =>
   response.headers['set-cookie'] as unknown as string[];
@@ -227,6 +232,111 @@ describe('invitation-only registration', () => {
     expect(results.map((result) => result.status).sort()).toEqual([201, 400]);
     expect(await Admin.countDocuments()).toBe(1);
   });
+  it('assigns only one super administrator when separate invitations are accepted concurrently', async () => {
+    const invitations = await Promise.all(
+      [client(), client()].map(async (pendingClient) => {
+        const email = nextEmail();
+        return { recipient: await pendingClient, email, token: await invitation(email) };
+      }),
+    );
+    const results = await Promise.all(
+      invitations.map(({ recipient, email, token }) =>
+        post(recipient, 'signup', { name: 'Test Admin', email, password, invitation: token }),
+      ),
+    );
+    expect(results.map(({ status }) => status)).toEqual([201, 201]);
+    expect(await Admin.countDocuments({ role: 'super_admin' })).toBe(1);
+    expect(await Admin.countDocuments({ role: 'admin' })).toBe(1);
+    await expect(Admin.updateOne({ role: 'admin' }, { role: 'super_admin' })).rejects.toMatchObject(
+      { code: 11000 },
+    );
+  });
+  it('assigns the legacy role to the earliest registered administrator once', async () => {
+    const passwordHash = await hashPassword(password);
+    const [later, earlier] = await Admin.create([
+      {
+        name: 'Later Administrator',
+        email: nextEmail(),
+        passwordHash,
+        createdAt: new Date('2025-02-01'),
+      },
+      {
+        name: 'Earlier Administrator',
+        email: nextEmail(),
+        passwordHash,
+        createdAt: new Date('2025-01-01'),
+      },
+    ]);
+    expect(await initializeLegacySuperAdmin()).toBe(true);
+    expect(await initializeLegacySuperAdmin()).toBe(false);
+    expect((await Admin.findOne({ role: 'super_admin' }))?.id).toBe(earlier?.id);
+    expect((await Admin.findById(later?.id))?.role).toBe('admin');
+  });
+});
+
+describe('administrator management', () => {
+  const manage = (c: Client, method: 'post' | 'patch' | 'delete', path: string, body = {}) =>
+    c.agent[method](`/api/v1/admin${path}`)
+      .set('Origin', origin)
+      .set('X-CSRF-Token', c.csrf)
+      .send(body);
+
+  it('issues and revokes private invitations and restricts account operations to the super administrator', async () => {
+    const owner = await client();
+    const { response: ownerEnrollment } = await enroll(owner);
+    const ownerId = ownerEnrollment.body.data.admin.id;
+    const recipient = await client();
+    await signup(recipient);
+    const { response: recipientEnrollment } = await finishEnrollment(recipient);
+    const recipientId = recipientEnrollment.body.data.admin.id;
+    expect(recipientEnrollment.body.data.admin.role).toBe('admin');
+    expect((await request(app).get('/api/v1/admin')).status).toBe(401);
+    expect((await recipient.agent.get('/api/v1/admin')).status).toBe(403);
+    expect((await manage(recipient, 'post', '/invitations', { email: nextEmail() })).status).toBe(
+      403,
+    );
+    expect((await owner.agent.get('/api/v1/doctors')).status).toBe(200);
+    expect((await manage(owner, 'patch', `/${ownerId}`, { disabled: true })).status).toBe(403);
+    expect(
+      (await manage(owner, 'patch', `/${recipientId}`, { role: 'super_admin', disabled: false }))
+        .status,
+    ).toBe(422);
+
+    const email = nextEmail();
+    const issued = await manage(owner, 'post', '/invitations', { email });
+    expect(issued.status).toBe(201);
+    const {
+      url,
+      invitation: { id },
+    } = issued.body.data;
+    const token = new URLSearchParams(new URL(url).hash.slice(1)).get('invite');
+    expect(token).toMatch(/^[a-f0-9]{64}$/);
+    const invitationList = await owner.agent.get('/api/v1/admin');
+    expect(invitationList.body.data.invitations).toContainEqual(
+      expect.objectContaining({ id, status: 'pending' }),
+    );
+    expect(invitationList.text).not.toContain(token!);
+    expect(invitationList.text).not.toMatch(/passwordHash|mfaSecret|recoveryHashes|tokenHash/);
+    expect((await Invitation.findById(id))?.tokenHash).toBe(hashToken(token!));
+    expect((await manage(owner, 'delete', `/invitations/${id}`)).body.data.status).toBe('revoked');
+    const invitee = await client();
+    expect(
+      (
+        await post(invitee, 'signup', {
+          name: 'New Administrator',
+          email,
+          password,
+          invitation: token,
+        })
+      ).status,
+    ).toBe(400);
+
+    expect((await manage(owner, 'patch', `/${recipientId}`, { disabled: true })).status).toBe(200);
+    expect((await recipient.agent.get('/api/v1/auth/me')).status).toBe(401);
+    expect((await post(recipient, 'refresh')).status).toBe(401);
+    expect((await manage(owner, 'patch', `/${recipientId}`, { disabled: false })).status).toBe(200);
+    expect((await recipient.agent.get('/api/v1/auth/me')).status).toBe(401);
+  });
 });
 
 describe('password and MFA authentication', () => {
@@ -253,7 +363,7 @@ describe('password and MFA authentication', () => {
     const c = await client();
     const { response, secret } = await enroll(c);
     expect(response.body.data.recoveryCodes).toHaveLength(8);
-    expect((await c.agent.get('/api/v1/auth/me')).body.data.admin.role).toBe('admin');
+    expect((await c.agent.get('/api/v1/auth/me')).body.data.admin.role).toBe('super_admin');
     const admin = await Admin.findOne().select('+mfaSecret +recoveryHashes +passwordHash');
     expect(admin!.mfaEnabled).toBe(true);
     expect(admin!.mfaSecret).not.toContain(secret);

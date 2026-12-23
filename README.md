@@ -2,7 +2,7 @@
 
 Doctor Tracker provides invitation-based administrator access with mandatory MFA, a real doctor directory, complete patient management, Bangladesh-oriented registration, and a database-driven admin analytics dashboard. Search, combined filters, pagination, doctor assignments, editing, permanent deletion and analytics use the independent Express API and MongoDB.
 
-Public source: **[akonBRO/doctor_tracker](https://github.com/akonBRO/doctor_tracker)**. Completed updates are committed and pushed to `origin` as requested by the owner. No deployment has been performed.
+Public source is [akonBRO/doctor_tracker](https://github.com/akonBRO/doctor_tracker). The live installation is on [Vercel](https://doctor-tracker-nine-beige.vercel.app).
 
 ## Setup guide
 
@@ -40,15 +40,26 @@ npm run dev:api
 
 ### First administrator and subsequent invitations
 
-With the database running and the API environment configured:
+The first person to accept a valid invitation becomes the sole super administrator. Opening the link alone does not claim the role. Register with the exact invited email, set up a six-digit time-based authenticator, and save your recovery codes privately. Complete MFA before entering the workspace.
+
+For the live installation, a deployment operator can issue the first link from a private PowerShell terminal with the Vercel project linked and the operator signed in. Run this from the repository root after applying database indexes for the release:
+
+```powershell
+npm run build -w @doctor-tracker/shared
+npm run build -w @doctor-tracker/api
+$env:APP_ORIGIN = 'https://doctor-tracker-nine-beige.vercel.app'
+vercel env run --environment production -- node apps/api/dist/cli/invite.js --vercel owner@example.com
+```
+
+For local development, use the existing CLI with the development database running:
 
 ```sh
 npm run invite -- your-email@example.com
 ```
 
-This **privileged local CLI** displays a personal invitation link once. Open it privately, create your account using the exact invited email, then add the manual setup key to an authenticator app as a **time-based / 30-second / six-digit** account. Enter the current code, save your eight recovery codes privately, and enter the workspace.
+The super administrator can open **Administrators**, enter an email address, and select **Create invitation**. Use **Copy link** to share it privately or **Open email draft** to send it from your own mail client. The panel can also revoke pending invitations and disable or re-enable regular administrator accounts. Disabling an account ends its active sessions. Regular administrators use the same doctor, patient and analytics workspace.
 
-Invitations are email-bound, single-use, and expire after 24 hours. No email service is configured: the operator shares links privately. There are no default users, passwords, demo logins, or public admin-provisioning endpoints. Opening `/signup` without an invitation explains the restriction.
+Invitations are email-bound, single-use, and expire after 24 hours. The link is shown once after creation. Opening `/signup` without an invitation explains how to request access.
 
 The invitation token is in a URL fragment and removed from the address bar on load. If you reload before finishing registration, reopen the original invitation link. Do not put invitation links or recovery codes in issues, screenshots, CI logs, or commits.
 

@@ -1,11 +1,12 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
+import { adminRoles } from '@doctor-tracker/shared';
 
 const adminSchema = new Schema(
   {
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
     passwordHash: { type: String, required: true, select: false },
-    role: { type: String, enum: ['admin'], default: 'admin', required: true },
+    role: { type: String, enum: adminRoles, default: 'admin', required: true },
     disabled: { type: Boolean, default: false },
     mfaEnabled: { type: Boolean, default: false },
     mfaSecret: { type: String, select: false },
@@ -14,6 +15,10 @@ const adminSchema = new Schema(
   },
   { timestamps: true },
 );
+adminSchema.index(
+  { role: 1 },
+  { unique: true, partialFilterExpression: { role: 'super_admin' }, name: 'one_super_admin' },
+);
 
 const invitationSchema = new Schema(
   {
@@ -21,6 +26,7 @@ const invitationSchema = new Schema(
     email: { type: String, required: true },
     expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
     consumedAt: { type: Date, default: null },
+    revokedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

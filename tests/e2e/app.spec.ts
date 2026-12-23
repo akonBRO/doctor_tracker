@@ -50,7 +50,7 @@ test('public routes, responsive layout, accessibility, and protected redirects',
   await expect(page.getByRole('textbox', { name: 'Work email' })).toHaveCount(0);
   await checkAccessibility(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  for (const route of ['/dashboard', '/doctors', '/patients']) {
+  for (const route of ['/dashboard', '/doctors', '/patients', '/admin']) {
     await page.goto(route);
     await expect(page).toHaveURL(/\/login$/);
   }
@@ -145,6 +145,33 @@ test('real invitation, MFA enrollment, restored session, shell navigation, and l
     doctorsFlow(page, testInfo, database));
   await test.step('Patient CRUD, scoped records and directory filters', () =>
     patientsFlow(page, testInfo, database));
+  await test.step('Super administrator creates and revokes an invitation', async () => {
+    if (testInfo.project.name.includes('mobile'))
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+    await page.getByRole('link', { name: 'Administrators' }).click();
+    await expect(page.getByRole('heading', { name: 'Administrators', exact: true })).toBeVisible();
+    const invitee = `invite-${randomBytes(6).toString('hex')}@example.test`;
+    await page.getByLabel('Email address').fill(invitee);
+    await page.getByRole('button', { name: 'Create invitation' }).click();
+    await expect(page.getByLabel('Invitation link')).toHaveValue(/\/signup#invite=[a-f0-9]{64}$/);
+    await expect(page.getByRole('link', { name: 'Open email draft' })).toHaveAttribute(
+      'href',
+      /^mailto:/,
+    );
+    await checkAccessibility(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.getByRole('button', { name: `Revoke invitation for ${invitee}` }).click();
+    const dialog = page.getByRole('dialog', { name: `Revoke the invitation for ${invitee}?` });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByLabel('Invitation link')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: `Revoke invitation for ${invitee}` }),
+    ).toHaveCount(0);
+  });
   if (testInfo.project.name.includes('mobile'))
     await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
