@@ -3,12 +3,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   doctorIdSchema,
-  formatBangladeshPhone,
   type Doctor,
   type DoctorDirectory,
   type Patient,
   type PatientDirectory,
 } from '@doctor-tracker/shared';
+import { PhoneNumber } from '../../components/phone-number';
 import { api, ApiError } from '../../lib/api';
 import { useDoctorQuery as useRecordQuery } from '../doctors/use-doctor-query';
 import { ageLabel, genderLabels } from './helpers';
@@ -248,7 +248,7 @@ export function PatientRecords({
                     <td>{p.condition}</td>
                     <td>
                       {p.mobile ? (
-                        <a href={`tel:${p.mobile}`}>{formatBangladeshPhone(p.mobile)}</a>
+                        <PhoneNumber value={p.mobile} />
                       ) : (
                         <span className="patient-unrecorded">Not recorded</span>
                       )}
@@ -290,13 +290,7 @@ export function PatientRecords({
                   )}
                   <div>
                     <dt>Mobile</dt>
-                    <dd>
-                      {p.mobile ? (
-                        <a href={`tel:${p.mobile}`}>{formatBangladeshPhone(p.mobile)}</a>
-                      ) : (
-                        'Not recorded'
-                      )}
-                    </dd>
+                    <dd>{p.mobile ? <PhoneNumber value={p.mobile} /> : 'Not recorded'}</dd>
                   </div>
                 </dl>
                 {actions(p)}

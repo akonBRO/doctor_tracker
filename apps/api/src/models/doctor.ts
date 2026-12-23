@@ -3,6 +3,7 @@ import {
   doctorInputSchema,
   doctorKey,
   doctorWords,
+  isBangladeshDemoPhone,
   normalizeDoctorText,
 } from '@doctor-tracker/shared';
 
@@ -23,7 +24,8 @@ const schema = new Schema(
       required: true,
       maxlength: 40,
       trim: true,
-      validate: (value: string) => doctorInputSchema.shape.phone.safeParse(value).success,
+      validate: (value: string) =>
+        isBangladeshDemoPhone(value) || doctorInputSchema.shape.phone.safeParse(value).success,
     },
     email: {
       type: String,

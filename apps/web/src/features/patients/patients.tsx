@@ -7,11 +7,11 @@ import {
   doctorIdSchema,
   patientIdSchema,
   patientQuerySchema,
-  formatBangladeshPhone,
   type Doctor,
   type Patient,
   type PatientDirectory,
 } from '@doctor-tracker/shared';
+import { PhoneNumber } from '../../components/phone-number';
 import { ApiError } from '../../lib/api';
 import { useDoctorQuery as useRecordQuery } from '../doctors/use-doctor-query';
 import { doctorDate } from '../doctors/helpers';
@@ -418,13 +418,7 @@ export function PatientDetailPage({ patientId }: { patientId: string }) {
                   )}
                   <div>
                     <dt>Mobile</dt>
-                    <dd>
-                      {p.mobile ? (
-                        <a href={`tel:${p.mobile}`}>{formatBangladeshPhone(p.mobile)}</a>
-                      ) : (
-                        'Not recorded'
-                      )}
-                    </dd>
+                    <dd>{p.mobile ? <PhoneNumber value={p.mobile} /> : 'Not recorded'}</dd>
                   </div>
                   {p.email && (
                     <div>
@@ -458,9 +452,7 @@ export function PatientDetailPage({ patientId }: { patientId: string }) {
                       ? ` · ${p.emergencyContact.relationshipOther}`
                       : ''}
                   </p>
-                  <a href={`tel:${p.emergencyContact.mobile}`}>
-                    {formatBangladeshPhone(p.emergencyContact.mobile)}
-                  </a>
+                  <PhoneNumber value={p.emergencyContact.mobile} />
                 </section>
               )}
               <section className="patient-record-doctor">

@@ -74,13 +74,16 @@ const westernDigits = (value: string) =>
   value.replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x09e6));
 const compactPhone = (value: string) => westernDigits(value.trim()).replace(/[ ().-]/g, '');
 const bdMobile = /^(?:\+?88)?01[3-9]\d{8}$/;
+export const isBangladeshDemoPhone = (value: string) => /^\+88012000000\d{2}$/.test(value);
 export function normalizeBangladeshPhone(value: string) {
   const compact = compactPhone(value);
   return bdMobile.test(compact) ? `+880${compact.slice(-10)}` : value.trim();
 }
 export function formatBangladeshPhone(value: string) {
   const normalized = normalizeBangladeshPhone(value);
-  return /^\+8801[3-9]\d{8}$/.test(normalized) ? `0${normalized.slice(4)}` : value;
+  return /^\+8801[3-9]\d{8}$/.test(normalized) || isBangladeshDemoPhone(normalized)
+    ? `0${normalized.slice(4)}`
+    : value;
 }
 
 export const patientMobileSchema = z

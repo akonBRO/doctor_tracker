@@ -17,6 +17,7 @@ import {
   patientAgeLabel,
   BLOOD_GROUPS,
   BANGLADESH_DISTRICTS,
+  formatBangladeshPhone,
   patientInputSchema,
 } from '@doctor-tracker/shared';
 import { logger } from '../utils/logger.js';
@@ -626,6 +627,22 @@ describe('Bangladesh registration and backwards compatibility', () => {
     expect(
       patientInputSchema.safeParse({ ...input, division: 'Dhaka', district: 'Sylhet' }).success,
     ).toBe(false);
+  });
+  it('keeps imported demo contacts readable and requires regular mobile numbers on forms', async () => {
+    const phone = '+8801200000000';
+    const d = await DoctorModel.create({ ...doctor, phone });
+    const p = await PatientModel.create({ ...input, mobile: phone, doctorId: d.id });
+    expect(formatBangladeshPhone(phone)).toBe('01200000000');
+    expect((await write('post', '/doctors', { ...doctor, phone })).status).toBe(422);
+    expect(
+      (await write('post', `/doctors/${d.id}/patients`, { ...input, mobile: phone })).status,
+    ).toBe(422);
+    expect((await write('patch', `/patients/${p.id}`, { mobile: phone })).status).toBe(422);
+    const updated = await write('patch', `/patients/${p.id}`, { condition: 'Updated follow-up' });
+    expect(updated.body.data.patient).toMatchObject({
+      mobile: phone,
+      condition: 'Updated follow-up',
+    });
   });
   it('stores approximate age without fabricating DOB and calculates age against Bangladesh calendar dates', async () => {
     const d = await DoctorModel.create(doctor);

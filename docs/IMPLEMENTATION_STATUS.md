@@ -2,9 +2,11 @@
 
 ## Bangladesh demo records
 
-Added 20 fictional doctors and 80 fictional patients to the hosted database, with exactly four demo patients assigned to each doctor. The records are labeled as demos and cover 19 districts across all eight Bangladesh divisions. Patient records include Bangla names, and the contact fields use reserved fictional phone numbers and example email addresses.
+Added 20 fictional doctors and 80 fictional patients to the hosted database, with exactly four demo patients assigned to each doctor. The records cover 19 districts across all eight Bangladesh divisions and include Bangla patient names. Example email addresses identify the imported records.
 
 Rehearsed the batch against a disposable replica set, verified that rerunning it creates zero duplicates, and confirmed the counts, assignments, and directory search against the hosted database after the transaction committed. The batch used application schemas and model validation. No individual records are stored in Git.
+
+The follow-up removes the demo suffixes from names and formats the sample contacts as Bangladeshi `012` numbers. The UI shows these exact placeholder numbers as plain text. Registration and edit forms continue to apply the normal phone validation rules. The data update was rehearsed twice against a disposable replica set, with zero changes on the second run. [Bangladesh national numbering plan, Schedule C](https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-btrc/2024/12/134cba7c883049d29d83e8be39bef28b.pdf#page=69).
 
 ## Administrator management
 

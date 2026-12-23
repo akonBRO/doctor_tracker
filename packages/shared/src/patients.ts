@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { BANGLADESH_DISTRICTS, BANGLADESH_DIVISIONS, patientMobileSchema } from './bangladesh.js';
+import {
+  BANGLADESH_DISTRICTS,
+  BANGLADESH_DIVISIONS,
+  isBangladeshDemoPhone,
+  patientMobileSchema,
+} from './bangladesh.js';
 import {
   doctorIdSchema,
   registryText,
@@ -96,7 +101,10 @@ const patientFieldsSchema = z.strictObject({
   approximateAge: approximateAgeSchema.nullable().optional(),
   gender: z.enum(PATIENT_GENDERS).nullable().optional(),
   bloodGroup: z.enum(BLOOD_GROUPS).nullable().optional(),
-  mobile: patientMobileSchema.nullable().optional(),
+  mobile: z
+    .union([patientMobileSchema, z.string().refine(isBangladeshDemoPhone)])
+    .nullable()
+    .optional(),
   email: z
     .string()
     .trim()
@@ -155,24 +163,27 @@ export const patientInputSchema = patientFieldsSchema
     path: ['dateOfBirth'],
     message: 'Enter date of birth or an explicitly approximate age.',
   });
-export const patientUpdateSchema = patientFieldsSchema.partial().superRefine((value, ctx) => {
-  validateGroups(value, ctx);
-  if (!Object.keys(value).length)
-    ctx.addIssue({ code: 'custom', message: 'Provide a patient field to update.' });
-  // Related fields are updated together atomically, avoiding cross-field races.
-  for (const [a, b] of [
-    ['dateOfBirth', 'approximateAge'],
-    ['division', 'district'],
-    ['allergyStatus', 'allergies'],
-  ] as const) {
-    if (a in value !== b in value)
-      ctx.addIssue({
-        code: 'custom',
-        path: [b],
-        message: `Provide ${a} and ${b} together; use null to clear.`,
-      });
-  }
-});
+export const patientUpdateSchema = patientFieldsSchema
+  .extend({ mobile: patientMobileSchema.nullable() })
+  .partial()
+  .superRefine((value, ctx) => {
+    validateGroups(value, ctx);
+    if (!Object.keys(value).length)
+      ctx.addIssue({ code: 'custom', message: 'Provide a patient field to update.' });
+    // Related fields are updated together atomically, avoiding cross-field races.
+    for (const [a, b] of [
+      ['dateOfBirth', 'approximateAge'],
+      ['division', 'district'],
+      ['allergyStatus', 'allergies'],
+    ] as const) {
+      if (a in value !== b in value)
+        ctx.addIssue({
+          code: 'custom',
+          path: [b],
+          message: `Provide ${a} and ${b} together; use null to clear.`,
+        });
+    }
+  });
 
 export function patientAgeLabel(
   patient: Pick<PatientRecord, 'dateOfBirth' | 'approximateAge'>,

@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Check, Mail, Phone } from 'lucide-react';
-import { doctorIdSchema, formatBangladeshPhone, type Doctor } from '@doctor-tracker/shared';
+import { doctorIdSchema, type Doctor } from '@doctor-tracker/shared';
+import { PhoneNumber } from '../../components/phone-number';
 import { DoctorPatients } from '../patients/patients';
 import { ApiError } from '../../lib/api';
 import { useDoctorQuery } from './use-doctor-query';
@@ -48,10 +49,7 @@ export function DoctorDetailPage({ doctorId }: { doctorId: string }) {
                 </p>
               </div>
               <div className="doctor-profile-contact">
-                <a href={`tel:${record.phone.replace(/[^\d+]/g, '')}`}>
-                  <Phone size={17} aria-hidden="true" />
-                  <span>{formatBangladeshPhone(record.phone)}</span>
-                </a>
+                <PhoneNumber value={record.phone} icon={<Phone size={17} aria-hidden="true" />} />
                 <a href={`mailto:${record.email}`}>
                   <Mail size={17} aria-hidden="true" />
                   <span>{record.email}</span>

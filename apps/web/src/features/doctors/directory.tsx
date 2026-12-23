@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Plus, Search, Stethoscope, X } from 'lucide-react';
 import type { DoctorDirectory, DoctorOptions } from '@doctor-tracker/shared';
 import { doctorSortSchema, formatBangladeshPhone } from '@doctor-tracker/shared';
+import { PhoneNumber } from '../../components/phone-number';
 import { useDoctorQuery } from './use-doctor-query';
 import { doctorDate } from './helpers';
 import { DoctorLoading, DoctorQueryError } from './query-state';
@@ -204,9 +205,7 @@ export function DoctorDirectoryPage() {
                         </td>
                         <td>{doctor.hospital}</td>
                         <td className="doctor-contact">
-                          <a href={`tel:${doctor.phone.replace(/[^\d+]/g, '')}`}>
-                            {formatBangladeshPhone(doctor.phone)}
-                          </a>
+                          <PhoneNumber value={doctor.phone} />
                         </td>
                         <td className="doctor-contact">
                           <a href={`mailto:${doctor.email}`}>{doctor.email}</a>

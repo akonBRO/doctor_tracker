@@ -645,7 +645,7 @@
   flex-wrap: wrap;
   margin-top: 28px;
 }
-.doctor-profile-contact a {
+.doctor-profile-contact > :is(a, span) {
   display: flex;
   align-items: center;
   gap: 10px;
