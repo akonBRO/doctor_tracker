@@ -8,7 +8,9 @@ The project uses a new MongoDB Atlas Free database in Singapore. Production cred
 
 The Atlas database preparation command completed with `--apply-indexes --vercel`. This mode also creates the TTL index for MongoDB-backed API rate limits. It leaves existing indexes and data intact. Scale-out shares the existing rate budgets between Express instances. The native deployment keeps its single-process configuration and in-memory stores.
 
-The owner granted the Vercel GitHub App access to `akonBRO/doctor_tracker`, and Vercel confirmed the repository connection. All 261 local unit and integration tests passed, including concurrent shared rate limits. Typecheck, lint, formatting, the Vercel-mode Next.js build, and the standalone production build passed. Git-triggered build and live HTTP verification are pending.
+The owner granted the Vercel GitHub App access to `akonBRO/doctor_tracker`. Vercel built `cff7008` from the `main` branch and assigned the [production URL](https://doctor-tracker-nine-beige.vercel.app). Vercel reported both services in Singapore. The live login page, Express liveness and Atlas readiness returned HTTP 200. Live checks confirmed host-only secure CSRF cookies, rejection of requests without CSRF, and validation of a form submitted with a valid CSRF token. Headless Edge verified login redirects for absent and invalid sessions. The invalid session check exercised the Next.js service binding to Express. Administrator registration and MFA enrollment on the live site have yet to be exercised. The new database has no administrator invitation or imported application data.
+
+All 261 local unit and integration tests passed, including concurrent shared rate limits. Typecheck, lint, formatting, the Vercel-mode Next.js build, and the standalone production build passed. The web proxy applies the HTTPS CSP upgrade directive on Vercel as it does for explicitly configured HTTPS on standalone deployments.
 
 ## Stage 7 — concrete infrastructure preparation (Phase A)
 
