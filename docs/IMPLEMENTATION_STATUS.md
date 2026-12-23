@@ -6,7 +6,9 @@ The first accepted invitation creates the sole super administrator. A partial un
 
 The themed **Administrators** panel lets the super administrator create and revoke invitations and disable or enable regular accounts. Disabling an account revokes its sessions and clears pending MFA challenges. Regular administrators retain access to the doctor, patient and analytics workspace. Invitation links stay private and can be shared through the clipboard or the user's mail client.
 
-Local verification passed all 264 unit and integration tests. The production-mode desktop and 320px browser runs passed all four browser tests, including invitation creation, the prefilled email draft, revocation, and accessibility checks on the panel. Typecheck, lint, formatting, and the standalone production build also passed. The live Atlas index was prepared before deployment. The first live account is established when its recipient accepts the invitation and completes MFA.
+Local verification passed all 264 unit and integration tests. The production-mode desktop and 320px browser runs passed all four browser tests, including invitation creation, the prefilled email draft, revocation, and accessibility checks on the panel. Typecheck, lint, formatting, and the standalone production build also passed.
+
+Vercel deployed `de7919c` from GitHub after the production Atlas index was prepared. Live readiness returned HTTP 200, the management API rejected anonymous access, and `/admin` redirected the browser to login. The initial invitation was created and verified as pending in production. Its recipient will complete registration and MFA.
 
 ## Vercel deployment
 
