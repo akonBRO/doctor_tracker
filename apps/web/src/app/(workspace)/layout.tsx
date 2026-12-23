@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { AdminIdentity, ApiEnvelope, AuthResponse } from '@doctor-tracker/shared';
 import { AdminShell } from '../../components/admin-shell';
-import { loadWebConfig } from '../../../config/environment';
+import { loadServerApiOrigin } from '../../../config/environment';
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const jar = await cookies();
@@ -10,9 +10,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const authCookies = jar.getAll().filter((cookie) => allowedNames.includes(cookie.name));
   if (!authCookies.length) redirect('/login');
   let admin: AdminIdentity | null = null;
-  const { apiOrigin } = loadWebConfig();
   try {
-    const response = await fetch(`${apiOrigin}/api/v1/auth/me`, {
+    const response = await fetch(new URL('api/v1/auth/me', loadServerApiOrigin()), {
       headers: {
         cookie: authCookies
           .map((cookie) => `${cookie.name}=${encodeURIComponent(cookie.value)}`)

@@ -54,3 +54,9 @@ export function assertBuiltApiOrigin(manifest: unknown, apiOrigin: string, appOr
       );
   }
 }
+
+export function loadServerApiOrigin(input: NodeJS.ProcessEnv = process.env) {
+  if (input.VERCEL !== '1') return loadWebConfig(input).apiOrigin;
+  if (!input.VERCEL_API_URL) throw new Error('The Vercel API service binding is missing.');
+  return input.VERCEL_API_URL;
+}

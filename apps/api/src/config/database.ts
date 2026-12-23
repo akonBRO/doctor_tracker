@@ -3,14 +3,20 @@ import type { Config } from './env.js';
 import { Admin, Invitation, Challenge, Session } from '../models/auth.js';
 import { DoctorModel } from '../models/doctor.js';
 import { PatientModel } from '../models/patient.js';
+import { RateLimit } from '../models/rate-limit.js';
 
 export const databaseModels = [Admin, Invitation, Challenge, Session, DoctorModel, PatientModel];
 
-export async function connectDatabase(config: Config, prepareIndexes = false) {
+export async function connectDatabase(
+  config: Pick<Config, 'NODE_ENV' | 'MONGODB_URI'>,
+  { prepareIndexes = false, sharedRateLimits = false } = {},
+) {
+  const models = sharedRateLimits ? [...databaseModels, RateLimit] : databaseModels;
   mongoose.set('strictQuery', true);
   await mongoose.connect(config.MONGODB_URI, {
-    maxPoolSize: 10,
-    minPoolSize: 1,
+    maxPoolSize: sharedRateLimits ? 5 : 10,
+    minPoolSize: sharedRateLimits ? 0 : 1,
+    ...(sharedRateLimits ? { maxIdleTimeMS: 30_000 } : {}),
     serverSelectionTimeoutMS: 8000,
     connectTimeoutMS: 8000,
     waitQueueTimeoutMS: 5000,
@@ -26,14 +32,12 @@ export async function connectDatabase(config: Config, prepareIndexes = false) {
   }
   if (config.NODE_ENV !== 'production' || prepareIndexes) {
     // Only the explicit operator command opts into creation in production. Never sync/drop indexes.
-    await Promise.all(databaseModels.map((model) => model.createIndexes()));
+    await Promise.all(models.map((model) => model.createIndexes()));
   } else {
-    for (const model of databaseModels) {
-      const difference = await model.diffIndexes();
-      if (difference.toCreate.length)
-        throw new Error(
-          'Required database indexes are missing or incompatible. Run the approved database preparation procedure.',
-        );
-    }
+    const differences = await Promise.all(models.map((model) => model.diffIndexes()));
+    if (differences.some(({ toCreate }) => toCreate.length))
+      throw new Error(
+        'Required database indexes are missing or incompatible. Run the approved database preparation procedure.',
+      );
   }
 }

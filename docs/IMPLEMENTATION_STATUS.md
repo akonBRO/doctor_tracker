@@ -1,5 +1,15 @@
 # Implementation status
 
+## Vercel deployment
+
+The Vercel project `doctor-tracker` uses the repository root and deploys the standalone Next.js frontend and Express API as separate Vercel Services. Both serve one HTTPS origin. The web server reaches the Express identity endpoint through a deployment-scoped service binding. Node.js 22 is selected in project settings.
+
+The project uses a new MongoDB Atlas Free database in Singapore. Production credentials are scoped to the Vercel Production environment. The existing development database and local `.env` files were not used for this deployment. Preview environments need separate credentials and a separate database to exercise authentication.
+
+The Atlas database preparation command completed with `--apply-indexes --vercel`. This mode also creates the TTL index for MongoDB-backed API rate limits. It leaves existing indexes and data intact. Scale-out shares the existing rate budgets between Express instances. The native deployment keeps its single-process configuration and in-memory stores.
+
+The owner granted the Vercel GitHub App access to `akonBRO/doctor_tracker`, and Vercel confirmed the repository connection. All 261 local unit and integration tests passed, including concurrent shared rate limits. Typecheck, lint, formatting, the Vercel-mode Next.js build, and the standalone production build passed. Git-triggered build and live HTTP verification are pending.
+
 ## Stage 7 — concrete infrastructure preparation (Phase A)
 
 Prepared 10 November 2026 from clean synchronized `main` at `374634b568f758fcb79a64bf600caac309950c41`; the selected remote remains `akonBRO/doctor_tracker`. The prior exact-SHA Stage 6 Actions run 42696912283 was independently confirmed successful. No production provisioning, spending, DNS, real certificate issuance, GitHub environment/secret, Atlas operation, schema/model change or key rotation was performed. Developer environment files are preserved and privately fingerprinted.

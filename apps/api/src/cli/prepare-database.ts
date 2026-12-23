@@ -1,12 +1,17 @@
 import mongoose from 'mongoose';
-import { loadConfig } from '../config/env.js';
+import { loadConfig, loadVercelDatabaseConfig } from '../config/env.js';
 import { connectDatabase } from '../config/database.js';
 
 // Privileged, explicit release operation. Not called by application startup or CI against Atlas.
 async function main() {
-  if (process.argv.slice(2).join(' ') !== '--apply-indexes')
+  const args = process.argv.slice(2).join(' ');
+  if (args !== '--apply-indexes' && args !== '--apply-indexes --vercel')
     throw new Error('Explicit index preparation approval is required.');
-  await connectDatabase(loadConfig(), true);
+  const vercel = args.endsWith('--vercel');
+  await connectDatabase(vercel ? loadVercelDatabaseConfig() : loadConfig(), {
+    prepareIndexes: true,
+    sharedRateLimits: vercel,
+  });
   process.stdout.write('Required indexes prepared; no indexes or records were deleted.\n');
 }
 main()

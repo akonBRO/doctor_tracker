@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import { once } from 'node:events';
-import { loadConfig } from '../config/env.js';
+import { loadConfig, loadVercelConfig, loadVercelDatabaseConfig } from '../config/env.js';
 import { createApp } from '../app.js';
 import { createRuntime } from '../runtime.js';
 
@@ -19,6 +19,24 @@ const env = () => ({
   API_INSTANCE_COUNT: '1',
 });
 describe('production configuration', () => {
+  it('uses the Vercel assignment and adds a database name to Marketplace URIs', () => {
+    const source = {
+      ...env(),
+      API_INSTANCE_COUNT: undefined,
+      VERCEL_ENV: 'production',
+      VERCEL_PROJECT_PRODUCTION_URL: 'doctor-tracker.vercel.app',
+      MONGODB_URI: 'mongodb+srv://cluster.example.test/?retryWrites=true',
+    };
+    expect(loadVercelConfig(source)).toMatchObject({
+      WEB_ORIGIN: 'https://doctor-tracker.vercel.app',
+      MONGODB_URI: 'mongodb+srv://cluster.example.test/doctor_tracker?retryWrites=true',
+      COOKIE_SECURE: true,
+      TRUST_PROXY_HOPS: 1,
+    });
+    expect(() =>
+      loadVercelDatabaseConfig({ ...source, NODE_TLS_REJECT_UNAUTHORIZED: '0' }),
+    ).toThrow();
+  });
   it.each([
     { API_INSTANCE_COUNT: '2' },
     { WEB_CONCURRENCY: '2' },

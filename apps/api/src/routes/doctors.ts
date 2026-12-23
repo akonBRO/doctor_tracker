@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import type { CreateRateLimiter } from '../middleware/rate-limit.js';
 import {
   doctorIdSchema,
   doctorInputSchema,
@@ -12,13 +12,13 @@ import { rejectQueryParameters } from '../middleware/security.js';
 import { createDoctor, doctorOptions, getDoctor, listDoctors } from '../services/doctors.js';
 import { AppError } from '../utils/errors.js';
 
-export function doctorRoutes(auth: AuthService) {
+export function doctorRoutes(auth: AuthService, rateLimit: CreateRateLimiter) {
   const router = Router();
   router.use(requireAdmin(auth));
   router.post(
     '/',
     rejectQueryParameters,
-    rateLimit({
+    rateLimit('doctor-create', {
       windowMs: 15 * 60_000,
       limit: 60,
       standardHeaders: 'draft-8',

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { rateLimit } from 'express-rate-limit';
+import type { CreateRateLimiter } from '../middleware/rate-limit.js';
 import {
   doctorIdSchema,
   patientIdSchema,
@@ -21,10 +21,10 @@ import {
 } from '../services/patients.js';
 import { AppError } from '../utils/errors.js';
 
-export function patientRoutes(auth: AuthService) {
+export function patientRoutes(auth: AuthService, rateLimit: CreateRateLimiter) {
   const router = Router();
   router.use(['/patients', '/doctors/:doctorId/patients'], requireAdmin(auth));
-  const mutations = rateLimit({
+  const mutations = rateLimit('patient-mutations', {
     windowMs: 15 * 60_000,
     limit: 100,
     standardHeaders: 'draft-8',

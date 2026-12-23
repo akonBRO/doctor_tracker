@@ -3,7 +3,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
+import { ipKeyGenerator } from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { ZodError } from 'zod';
 import { totpSchema, recoverySchema } from '@doctor-tracker/shared';
@@ -26,8 +26,13 @@ import {
 import { Challenge } from './models/auth.js';
 import { logger } from './utils/logger.js';
 import type { RuntimeState } from './runtime.js';
+import { createRateLimiter } from './middleware/rate-limit.js';
 
-export async function createApp(config: Config, state: RuntimeState = { draining: false }) {
+export async function createApp(
+  config: Config,
+  state: RuntimeState = { draining: false },
+  rateLimit = createRateLimiter(),
+) {
   const app = express();
   const auth = new AuthService(config, await hashPassword(randomToken()));
   app.disable('x-powered-by');
@@ -50,8 +55,8 @@ export async function createApp(config: Config, state: RuntimeState = { draining
     next();
   });
   app.use(helmet({ hsts: config.COOKIE_SECURE ? undefined : false }));
-  const limiter = (limit: number, windowMs = 15 * 60_000) =>
-    rateLimit({
+  const limiter = (name: string, limit: number, windowMs = 15 * 60_000) =>
+    rateLimit(name, {
       windowMs,
       limit,
       standardHeaders: 'draft-8',
@@ -62,7 +67,7 @@ export async function createApp(config: Config, state: RuntimeState = { draining
         );
       },
     });
-  app.use('/api/v1', limiter(200, 60_000));
+  app.use('/api/v1', limiter('api', 200, 60_000));
   app.use(
     cors({
       origin(origin, callback) {
@@ -124,8 +129,8 @@ export async function createApp(config: Config, state: RuntimeState = { draining
     res.cookie(cookieNames(config).csrf, token, { ...cookieOptions(config), maxAge: 86400_000 });
     res.json({ data: { token } });
   });
-  const credentialsLimiter = limiter(10);
-  const accountLimiter = rateLimit({
+  const credentialsLimiter = limiter('login-ip', 10);
+  const accountLimiter = rateLimit('login-account', {
     windowMs: 15 * 60_000,
     limit: 10,
     standardHeaders: 'draft-8',
@@ -140,7 +145,7 @@ export async function createApp(config: Config, state: RuntimeState = { draining
       );
     },
   });
-  router.post('/signup', limiter(5), async (req, res) => {
+  router.post('/signup', limiter('signup', 5), async (req, res) => {
     res.status(201).json({ data: await auth.signup(req, res) });
   });
   router.post('/login', credentialsLimiter, accountLimiter, async (req, res) => {
@@ -148,8 +153,8 @@ export async function createApp(config: Config, state: RuntimeState = { draining
   });
   router.use(
     '/mfa',
-    limiter(20),
-    rateLimit({
+    limiter('mfa-ip', 20),
+    rateLimit('mfa-account', {
       windowMs: 15 * 60_000,
       limit: 15,
       standardHeaders: 'draft-8',
@@ -185,19 +190,19 @@ export async function createApp(config: Config, state: RuntimeState = { draining
   router.post('/mfa/recovery', async (req, res) => {
     res.json({ data: await auth.completeMfa(req, res, recoverySchema.parse(req.body).code, true) });
   });
-  router.post('/refresh', limiter(30), async (req, res) => {
+  router.post('/refresh', limiter('refresh', 30), async (req, res) => {
     res.json({ data: await auth.refresh(req, res) });
   });
-  router.post('/logout', limiter(30), async (req, res) => {
+  router.post('/logout', limiter('logout', 30), async (req, res) => {
     res.json({ data: await auth.logout(req, res) });
   });
   router.get('/me', async (req, res) => {
     res.json({ data: { admin: await auth.authenticate(req) } });
   });
   app.use('/api/v1/auth', router);
-  app.use('/api/v1/dashboard', dashboardRoutes(auth));
-  app.use('/api/v1', patientRoutes(auth));
-  app.use('/api/v1/doctors', doctorRoutes(auth));
+  app.use('/api/v1/dashboard', dashboardRoutes(auth, rateLimit));
+  app.use('/api/v1', patientRoutes(auth, rateLimit));
+  app.use('/api/v1/doctors', doctorRoutes(auth, rateLimit));
   app.use((_req, _res, next) =>
     next(new AppError(404, 'NOT_FOUND', 'This endpoint does not exist.')),
   );

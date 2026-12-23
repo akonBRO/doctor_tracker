@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { beforeAll, afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
+import express from 'express';
 import mongoose from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { generate } from 'otplib';
@@ -9,6 +10,8 @@ import { createApp } from '../app.js';
 import { connectDatabase } from '../config/database.js';
 import { loadConfig, type Config } from '../config/env.js';
 import { Admin, Challenge, Invitation, Session } from '../models/auth.js';
+import { RateLimit } from '../models/rate-limit.js';
+import { createRateLimiter } from '../middleware/rate-limit.js';
 import {
   hashPassword,
   hashToken,
@@ -53,6 +56,31 @@ beforeEach(async () => {
     Session.deleteMany({}),
   ]);
   app = await createApp(config);
+});
+
+it('shares rate limits across app instances and starts a new window after expiration', async () => {
+  await RateLimit.createIndexes();
+  const application = () => {
+    const instance = express();
+    const limiter = createRateLimiter(config.CSRF_SECRET);
+    instance.get('/one', limiter('test-one', { limit: 2, windowMs: 60_000 }), (_, res) =>
+      res.sendStatus(200),
+    );
+    instance.get('/two', limiter('test-two', { limit: 2, windowMs: 60_000 }), (_, res) =>
+      res.sendStatus(200),
+    );
+    return request(instance);
+  };
+  const one = application();
+  const two = application();
+  const responses = await Promise.all([one.get('/one'), two.get('/one'), one.get('/one')]);
+  expect(responses.map((response) => response.status).sort()).toEqual([200, 200, 429]);
+  expect(await RateLimit.countDocuments()).toBe(1);
+  expect((await two.get('/two')).status).toBe(200);
+  await RateLimit.updateMany({}, { $set: { expiresAt: new Date(0) } });
+  expect((await two.get('/one')).status).toBe(200);
+  expect((await one.get('/one')).status).toBe(200);
+  expect((await two.get('/one')).status).toBe(429);
 });
 
 async function client(): Promise<Client> {

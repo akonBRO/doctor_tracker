@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import type { CreateRateLimiter } from '../middleware/rate-limit.js';
 import {
   dashboardDistributionQuerySchema,
   dashboardTrendQuerySchema,
@@ -14,11 +14,11 @@ import {
 } from '../services/dashboard.js';
 import { AppError } from '../utils/errors.js';
 
-export function dashboardRoutes(auth: AuthService) {
+export function dashboardRoutes(auth: AuthService, rateLimit: CreateRateLimiter) {
   const router = Router();
   router.use(
     requireAdmin(auth),
-    rateLimit({
+    rateLimit('dashboard', {
       windowMs: 60_000,
       limit: 60,
       standardHeaders: 'draft-8',
