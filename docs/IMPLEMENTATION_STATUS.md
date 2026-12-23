@@ -8,6 +8,8 @@ Rehearsed the batch against a disposable replica set, verified that rerunning it
 
 The follow-up removes the demo suffixes from names and formats the sample contacts as Bangladeshi `012` numbers. The UI shows these exact placeholder numbers as plain text. Registration and edit forms continue to apply the normal phone validation rules. The data update was rehearsed twice against a disposable replica set, with zero changes on the second run. [Bangladesh national numbering plan, Schedule C](https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-btrc/2024/12/134cba7c883049d29d83e8be39bef28b.pdf#page=69).
 
+Vercel deployed `106db32` before the production data update. Post-commit database verification confirmed all 20 doctor records and 80 patient records have the revised names and numbers, with four patient assignments per doctor. The hosted readiness endpoint returned HTTP 200. All 265 local tests, typecheck, lint, formatting, production build, and the phone-link rendering check passed.
+
 ## Administrator management
 
 The first accepted invitation creates the sole super administrator. A partial unique MongoDB index enforces that role across concurrent signups. Enrollment still requires MFA before workspace or administrator-management access. Applying production indexes also assigns the earliest registered administrator on databases with legacy accounts and no super administrator.
