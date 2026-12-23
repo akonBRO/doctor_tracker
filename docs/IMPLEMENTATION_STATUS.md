@@ -1,5 +1,11 @@
 # Implementation status
 
+## Bangladesh demo records
+
+Added 20 fictional doctors and 80 fictional patients to the hosted database, with exactly four demo patients assigned to each doctor. The records are labeled as demos and cover 19 districts across all eight Bangladesh divisions. Patient records include Bangla names, and the contact fields use reserved fictional phone numbers and example email addresses.
+
+Rehearsed the batch against a disposable replica set, verified that rerunning it creates zero duplicates, and confirmed the counts, assignments, and directory search against the hosted database after the transaction committed. The batch used application schemas and model validation. No individual records are stored in Git.
+
 ## Administrator management
 
 The first accepted invitation creates the sole super administrator. A partial unique MongoDB index enforces that role across concurrent signups. Enrollment still requires MFA before workspace or administrator-management access. Applying production indexes also assigns the earliest registered administrator on databases with legacy accounts and no super administrator.
